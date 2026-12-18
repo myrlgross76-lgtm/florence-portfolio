@@ -7,4 +7,6 @@ const commercial=["sport","coast"];
 const showcase=["fix","monster","planet"];
 const galleries={"closeups":["cart","balloon","clock","render"],"sheep":["tone","tri","pose","draft","sketch"],"board":["cards","coins","board","table"],"print":["cn","en","gdd"],"frames":["m0","m1","m2","m3"]};
 const captions={"render":"脚边的花","sketch":"手绘初稿","cart":"售卖车","balloon":"气球","clock":"时钟","tone":"角色配色","tri":"正面、侧面与背面","pose":"动作草图","draft":"灵感与结构笔记","cards":"五种行动牌","coins":"五行筹码设计","board":"桌布设计","table":"投影实拍","cn":"中文规则","en":"English rules","gdd":"游戏设计文档","m0":"地铁上的默索尔","m1":"手机上的判词","m2":"餐桌前的镜头","m3":"雨夜独行"};
-const asset=k=>'./assets/'+k.replace(/^(fix|monster|planet|chef|strike|run|sketch)\.webp$/,'$1.jpg');
+const assetName=k=>k.replace(/^(fix|monster|planet|chef|strike|run|sketch)\.webp$/,'$1.jpg');
+const useCdn=typeof location!=='undefined'&&location.hostname.endsWith('github.io');
+const asset=k=>(useCdn?'https://cdn.jsdmirror.com/gh/myrlgross76-lgtm/florence-portfolio@main/assets/':'./assets/')+assetName(k);

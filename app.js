@@ -1,4 +1,12 @@
 const $=s=>document.querySelector(s), all=s=>Array.from(document.querySelectorAll(s))
+document.addEventListener('error',e=>{
+ const img=e.target
+ if(!img||img.tagName!=='IMG'||!img.src)return
+ const step=Number(img.dataset.fb||0)
+ const file=img.src.split('/').pop().split('?')[0]
+ const fallbacks=['https://gcore.jsdelivr.net/gh/myrlgross76-lgtm/florence-portfolio@main/assets/'+file,'./assets/'+file]
+ if(step<fallbacks.length){img.dataset.fb=String(step+1);img.src=fallbacks[step]}
+},true)
 function escapeText(s){return String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')}
 function poster(id,featured=false){
  const [title,time,kind]=films[id].map(escapeText)
@@ -77,7 +85,7 @@ dlg.addEventListener('keydown',e=>{
  if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();showItem(e.key==='ArrowLeft'?-1:1)}
 })
 function videoSources(clip){
- const local=asset(clip+'.mp4')
+ const local='./assets/'+clip+'.mp4'
  if(!location.hostname.endsWith('github.io'))return [local]
  const ghPath='gh/myrlgross76-lgtm/florence-portfolio@main/assets/'+clip+'.mp4'
  return [
