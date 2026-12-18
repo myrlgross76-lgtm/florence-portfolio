@@ -76,6 +76,17 @@ dlg.addEventListener('keydown',e=>{
  if(e.target.tagName==='VIDEO'||stage.classList.contains('zoom'))return
  if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();showItem(e.key==='ArrowLeft'?-1:1)}
 })
+function videoSources(clip){
+ const local=asset(clip+'.mp4')
+ if(!location.hostname.endsWith('github.io'))return [local]
+ const ghPath='gh/myrlgross76-lgtm/florence-portfolio@main/assets/'+clip+'.mp4'
+ return [
+   'https://cdn.jsdmirror.com/'+ghPath,
+   'https://gcore.jsdelivr.net/'+ghPath,
+   'https://fastly.jsdelivr.net/'+ghPath,
+   local
+ ]
+}
 function showItem(delta){
  position=(position+delta+playlist.length)%playlist.length
  const {clip,art,title}=playlist[position]
@@ -87,26 +98,47 @@ function showItem(delta){
  let statusEl=null
  if(clip){
    const isLand=clip==='sport'||clip==='coast'||clip==='game'
+   const sources=videoSources(clip)
+   let srcIdx=0
    node.controls=true;node.playsInline=true;node.muted=false
    node.width=isLand?1280:720;node.height=clip==='game'?726:(isLand?720:1280)
    node.setAttribute('playsinline','');node.setAttribute('webkit-playsinline','');node.setAttribute('x5-playsinline','');node.setAttribute('x5-video-player-type','h5');node.setAttribute('x-webkit-airplay','allow')
    node.setAttribute('preload','auto');node.poster=asset(clip+'-first.jpg')
    node.setAttribute('aria-label',title)
-   const srcUrl=asset(clip+'.mp4')
-   node.src=srcUrl
    statusEl=document.createElement('div');statusEl.className='vstatus';statusEl.setAttribute('aria-live','polite')
    const showRetry=(msg)=>{
      if(!stage.contains(node))return
-     statusEl.innerHTML=escapeText(msg)+' <button type="button" class="vretry">点击重试</button> <a href="'+srcUrl+'" target="_blank" rel="noopener">直接打开视频</a>'
-     statusEl.querySelector('.vretry').onclick=()=>{statusEl.textContent='正在重新加载视频…';node.src=srcUrl+'?t='+Date.now();node.load();node.play().catch(()=>{})}
+     const curUrl=sources[Math.min(srcIdx,sources.length-1)]
+     statusEl.innerHTML=escapeText(msg)+' <button type="button" class="vretry">切换线路重试</button> <a href="'+curUrl+'" target="_blank" rel="noopener">直接打开视频</a>'
+     statusEl.querySelector('.vretry').onclick=()=>{srcIdx=(srcIdx+1)%sources.length;trySource(srcIdx,true)}
    }
    const clearStatus=()=>{clearMediaTimers();if(statusEl)statusEl.textContent=''}
+   const trySource=(idx,manual=false)=>{
+     clearMediaTimers()
+     if(!stage.contains(node)&&idx>0)return
+     srcIdx=idx
+     const url=sources[idx]
+     node.src=manual?(url+(url.includes('?')?'&':'?')+'t='+Date.now()):url
+     if(idx>0||manual){node.load();node.play().catch(()=>{})}
+     if(idx>0&&statusEl)statusEl.textContent='正在切换视频加速线路（'+(idx+1)+'/'+sources.length+'）…'
+     loadTimer=setTimeout(()=>{if(node.readyState<2&&stage.contains(node)&&idx===0)statusEl.textContent='视频正在加载中…'},2000)
+     stallTimer=setTimeout(()=>{
+       if(node.readyState<2&&stage.contains(node)){
+         if(srcIdx+1<sources.length)trySource(srcIdx+1)
+         else showRetry('视频加载较慢，请稍后重试。')
+       }
+     },4500)
+   }
    node.addEventListener('canplay',clearStatus)
    node.addEventListener('playing',clearStatus)
    node.addEventListener('loadeddata',clearStatus)
-   node.onerror=()=>{clearMediaTimers();if(node.hasAttribute('src'))showRetry('视频加载失败，可能是当前网络较慢或受限。')}
-   loadTimer=setTimeout(()=>{if(node.readyState<2&&stage.contains(node))statusEl.textContent='视频正在加载中，请稍候…'},2500)
-   stallTimer=setTimeout(()=>{if(node.readyState<2&&stage.contains(node))showRetry('视频加载较慢，当前网络可能受限。')},12000)
+   node.onerror=()=>{
+     if(!node.hasAttribute('src')||!stage.contains(node))return
+     clearMediaTimers()
+     if(srcIdx+1<sources.length)trySource(srcIdx+1)
+     else showRetry('视频加载失败，请切换网络或重试。')
+   }
+   trySource(0)
  }else{node.src=asset(art);node.alt=title;node.onclick=()=>stage.classList.toggle('zoom')}
  stage.className=clip?('is-video '+clip):''
  stage.replaceChildren(...(statusEl?[node,statusEl]:[node]))
