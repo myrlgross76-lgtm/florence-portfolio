@@ -33,7 +33,10 @@ for(const [area,list] of Object.entries(galleries)){
 }
 const dlg=$('#viewer'), stage=$('#media')
 let opener
+let loadTimer, stallTimer
+function clearMediaTimers(){clearTimeout(loadTimer);clearTimeout(stallTimer)}
 function closePlayer(){
+ clearMediaTimers()
  const v=stage.querySelector('video')
  if(v){v.pause();v.removeAttribute('src');v.load()}
  stage.replaceChildren()
@@ -81,15 +84,32 @@ function showItem(delta){
  $('#viewerTitle').textContent=title
  $('#note').textContent=clip?films[clip][3]:''
  let node=document.createElement(clip?'video':'img')
+ let statusEl=null
  if(clip){
+   const isLand=clip==='sport'||clip==='coast'||clip==='game'
    node.controls=true;node.playsInline=true;node.muted=false
-   node.setAttribute('playsinline','');node.setAttribute('webkit-playsinline','');node.setAttribute('preload','metadata');node.poster=asset(clip+'-first.jpg')
+   node.width=isLand?1280:720;node.height=clip==='game'?726:(isLand?720:1280)
+   node.setAttribute('playsinline','');node.setAttribute('webkit-playsinline','');node.setAttribute('x5-playsinline','');node.setAttribute('x5-video-player-type','h5');node.setAttribute('x-webkit-airplay','allow')
+   node.setAttribute('preload','auto');node.poster=asset(clip+'-first.jpg')
    node.setAttribute('aria-label',title)
-   node.src=asset(clip+'.mp4')
-   node.onerror=()=>{if(node.hasAttribute('src'))$('#note').textContent='未能加载视频，请检查网络后重试。'}
+   const srcUrl=asset(clip+'.mp4')
+   node.src=srcUrl
+   statusEl=document.createElement('div');statusEl.className='vstatus';statusEl.setAttribute('aria-live','polite')
+   const showRetry=(msg)=>{
+     if(!stage.contains(node))return
+     statusEl.innerHTML=escapeText(msg)+' <button type="button" class="vretry">点击重试</button> <a href="'+srcUrl+'" target="_blank" rel="noopener">直接打开视频</a>'
+     statusEl.querySelector('.vretry').onclick=()=>{statusEl.textContent='正在重新加载视频…';node.src=srcUrl+'?t='+Date.now();node.load();node.play().catch(()=>{})}
+   }
+   const clearStatus=()=>{clearMediaTimers();if(statusEl)statusEl.textContent=''}
+   node.addEventListener('canplay',clearStatus)
+   node.addEventListener('playing',clearStatus)
+   node.addEventListener('loadeddata',clearStatus)
+   node.onerror=()=>{clearMediaTimers();if(node.hasAttribute('src'))showRetry('视频加载失败，可能是当前网络较慢或受限。')}
+   loadTimer=setTimeout(()=>{if(node.readyState<2&&stage.contains(node))statusEl.textContent='视频正在加载中，请稍候…'},2500)
+   stallTimer=setTimeout(()=>{if(node.readyState<2&&stage.contains(node))showRetry('视频加载较慢，当前网络可能受限。')},12000)
  }else{node.src=asset(art);node.alt=title;node.onclick=()=>stage.classList.toggle('zoom')}
- stage.className=clip||''
- stage.replaceChildren(node)
+ stage.className=clip?('is-video '+clip):''
+ stage.replaceChildren(...(statusEl?[node,statusEl]:[node]))
  document.body.classList.add('locked');if(!dlg.open){dlg.showModal();$("#close").focus()}
  stage.scrollTop=stage.scrollLeft=0;$("#note").scrollTop=0
  if(clip)node.play().catch(()=>{})
